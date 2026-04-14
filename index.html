@@ -108,7 +108,7 @@
     }
 
     .card-back::after {
-      content: '🐾';
+      content: '🐾 🐾';
     }
 
     .card-front {
@@ -196,6 +196,87 @@
       animation: fall linear forwards;
     }
 
+    .walking-cat {
+      position: fixed;
+      bottom: 12px;
+      font-size: 2.4rem;
+      pointer-events: none;
+      z-index: 97;
+      animation: walkAcross 3s linear forwards;
+    }
+
+    .bouncing-cat {
+      position: fixed;
+      font-size: 2.6rem;
+      pointer-events: none;
+      z-index: 97;
+      transition: none;
+    }
+
+    .explosion-cat {
+      position: fixed;
+      font-size: 2.8rem;
+      pointer-events: none;
+      z-index: 97;
+      animation: explodePop 1.8s ease-out forwards;
+    }
+
+    @keyframes explodePop {
+      0%   { transform: scale(0) rotate(0deg);   opacity: 1; }
+      30%  { transform: scale(1.4) rotate(180deg); opacity: 1; }
+      100% { transform: scale(0.6) rotate(360deg); opacity: 0; }
+    }
+
+    @keyframes walkAcross {
+      0%   { left: -60px;   transform: scaleX(1); }
+      49%  { left: calc(50vw - 20px); transform: scaleX(1); }
+      50%  { left: calc(50vw - 20px); transform: scaleX(-1); }
+      100% { left: calc(100vw + 60px); transform: scaleX(-1); }
+    }
+
+    #cheat-panel {
+      display: none;
+      margin-top: 24px;
+      background: rgba(255,255,255,0.85);
+      border: 2px dashed #c94fa0;
+      border-radius: 16px;
+      padding: 14px 20px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+    }
+
+    #cheat-panel.visible { display: block; }
+
+    .cheat-label {
+      font-size: 0.8rem;
+      color: #c94fa0;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+
+    #cheat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .cheat-cell {
+      background: white;
+      border-radius: 10px;
+      padding: 6px;
+      font-size: 1.6rem;
+      text-align: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
+    @keyframes burst {
+      0%   { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) rotate(540deg) scale(0.3); opacity: 0; }
+    }
+
     @keyframes fall {
       0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
       100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
@@ -221,6 +302,11 @@
 </div>
 
 <div class="grid" id="grid"></div>
+
+<div id="cheat-panel">
+  <div class="cheat-label">🕵️ Cheat Mode</div>
+  <div id="cheat-grid"></div>
+</div>
 
 <div class="confetti-container" id="confetti"></div>
 
@@ -304,7 +390,11 @@
         flipped = [];
         locked = false;
         updateStats();
-        if (matched === CATS.length) showWin();
+        burstConfetti(a, b);
+        if (matched === 2) spawnWalkingCat(a.dataset.emoji);
+        else if (matched === 3) spawnBouncingCat(a.dataset.emoji);
+        else if (matched === CATS.length) { showWin(); catExplosion(); }
+
       }, 500);
     } else {
       setTimeout(() => {
@@ -331,6 +421,92 @@
     launchConfetti();
   }
 
+  function spawnWalkingCat(emoji) {
+    const cat = document.createElement('div');
+    cat.className = 'walking-cat';
+    cat.textContent = emoji;
+    document.body.appendChild(cat);
+    setTimeout(() => cat.remove(), 3200);
+  }
+
+  function spawnBouncingCat(emoji) {
+    const cat = document.createElement('div');
+    cat.className = 'bouncing-cat';
+    cat.textContent = emoji;
+    // random start position
+    cat.style.left = (20 + Math.random() * 60) + 'vw';
+    cat.style.top  = (20 + Math.random() * 50) + 'vh';
+    // random direction
+    const angle = Math.random() * 2 * Math.PI;
+    cat.dataset.vx = (Math.cos(angle) * 0.4).toFixed(3);
+    cat.dataset.vy = (Math.sin(angle) * 0.4).toFixed(3);
+    document.body.appendChild(cat);
+
+    let x = parseFloat(cat.style.left);
+    let y = parseFloat(cat.style.top);
+    let vx = parseFloat(cat.dataset.vx);
+    let vy = parseFloat(cat.dataset.vy);
+    let flipped = false;
+    const duration = 4000;
+    const start = Date.now();
+
+    function step() {
+      if (Date.now() - start > duration) { cat.remove(); return; }
+      x += vx;
+      y += vy;
+      if (x < 2 || x > 94)  { vx = -vx; flipped = !flipped; cat.style.transform = flipped ? 'scaleX(-1)' : 'scaleX(1)'; }
+      if (y < 2 || y > 90)  vy = -vy;
+      cat.style.left = x + 'vw';
+      cat.style.top  = y + 'vh';
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+    setTimeout(() => cat.remove(), duration + 100);
+  }
+
+  function catExplosion() {
+    const allCats = [...CATS, ...CATS, ...CATS];
+    allCats.forEach((emoji, i) => {
+      setTimeout(() => {
+        const cat = document.createElement('div');
+        cat.className = 'explosion-cat';
+        cat.textContent = emoji;
+        cat.style.left = (Math.random() * 90) + 'vw';
+        cat.style.top  = (Math.random() * 85) + 'vh';
+        cat.style.animationDelay = '0s';
+        document.body.appendChild(cat);
+        setTimeout(() => cat.remove(), 2000);
+      }, i * 80);
+    });
+  }
+
+  function burstConfetti(cardA, cardB) {
+    const container = document.getElementById('confetti');
+    const colors = ['#f472b6','#a855f7','#34d399','#fbbf24','#60a5fa','#f87171'];
+    [cardA, cardB].forEach(card => {
+      const rect = card.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      for (let i = 0; i < 18; i++) {
+        const piece = document.createElement('div');
+        piece.style.cssText = `
+          position: fixed;
+          width: 10px; height: 10px;
+          border-radius: 2px;
+          background: ${colors[Math.floor(Math.random() * colors.length)]};
+          left: ${cx}px; top: ${cy}px;
+          pointer-events: none;
+          z-index: 98;
+          animation: burst 0.7s ease-out forwards;
+          --dx: ${(Math.random() - 0.5) * 140}px;
+          --dy: ${(Math.random() - 1.2) * 120}px;
+        `;
+        container.appendChild(piece);
+        setTimeout(() => piece.remove(), 750);
+      }
+    });
+  }
+
   function launchConfetti() {
     const container = document.getElementById('confetti');
     container.innerHTML = '';
@@ -349,10 +525,35 @@
 
   document.getElementById('play-again').addEventListener('click', () => {
     document.getElementById('win-screen').classList.remove('show');
+    document.getElementById('cheat-panel').classList.remove('visible');
     buildGrid();
   });
 
   buildGrid();
+
+  // Double-Escape cheat code
+  let lastEsc = 0;
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const now = Date.now();
+    if (now - lastEsc < 1000) {
+      const panel = document.getElementById('cheat-panel');
+      const cheatGrid = document.getElementById('cheat-grid');
+      panel.classList.toggle('visible');
+      if (panel.classList.contains('visible')) {
+        cheatGrid.innerHTML = '';
+        cards.forEach(card => {
+          const cell = document.createElement('div');
+          cell.className = 'cheat-cell';
+          cell.textContent = card.dataset.emoji;
+          cheatGrid.appendChild(cell);
+        });
+      }
+      lastEsc = 0;
+    } else {
+      lastEsc = now;
+    }
+  });
 </script>
 </body>
 </html>
